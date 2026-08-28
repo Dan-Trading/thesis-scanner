@@ -246,3 +246,7 @@ const SEED = {
       themes:["t-aiinf"] }
   ]
 };
+
+
+/* expose to window (const does not attach to window automatically) */
+if(typeof window!=="undefined"){ window.SEED = SEED; }

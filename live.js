@@ -22,9 +22,9 @@
       maxFilingsPerTicker: 6,
       lookbackDays: 45
     },
-    tickers: JSON.parse(localStorage.getItem('ts_tickers')||'["NVDA","AVGO","EQIX","TBRG"]'),
+    get tickers(){ const v=localStorage.getItem('ts_tickers'); return v? JSON.parse(v) : ['NVDA','AVGO','EQIX','TBRG']; },
     set tickers(v){ localStorage.setItem('ts_tickers', JSON.stringify(v)); },
-    results: JSON.parse(localStorage.getItem('ts_last_scan')||'null'),
+    get results(){ const v=localStorage.getItem('ts_last_scan'); return v? JSON.parse(v) : null; },
     set results(v){ localStorage.setItem('ts_last_scan', JSON.stringify(v)); }
   };
   window.LS = LS;
@@ -36,16 +36,18 @@
   function fmt(d){ return new Date(d).toISOString().slice(0,10); }
   function uid(s){ return 'live-'+s.replace(/[^a-z0-9]/gi,'').slice(0,18); }
 
-  async function j(url, opts={}){ const r=await fetch(url,opts); if(!r.ok) throw new Error(r.status+' '+url); return r.json(); }
-  async function txt(url){ const r=await fetch(url); if(!r.ok) throw new Error(r.status); return r.text(); }
-  async function proxied(target){ // try each proxy, retrying on transient errors
+  async function j(url, opts={}){ const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),10000); try{ const r=await fetch(url,{...opts,signal:ctrl.signal}); if(!r.ok) throw new Error(r.status+' '+url); return await r.json(); }finally{clearTimeout(t);} }
+  async function txt(url){ const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),10000); try{ const r=await fetch(url,{signal:ctrl.signal}); if(!r.ok) throw new Error(r.status); return await r.text(); }finally{clearTimeout(t);} }
+  async function proxied(target){ // try each proxy, fail fast on timeout
     const proxies=LS.cfg.proxies;
     for(let attempt=0; attempt<=LS.cfg.retries; attempt++){
       for(const p of proxies){
-        try{ const r=await fetch(p+encodeURIComponent(target)); if(r.ok){ const t=await r.text(); if(t && t.length>20) return t; } }
+        const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),9000);
+        try{ const r=await fetch(p+encodeURIComponent(target),{signal:ctrl.signal}); if(r.ok){ const t2=await r.text(); if(t2 && t2.length>20) return t2; } }
         catch(e){}
+        finally{clearTimeout(t);}
       }
-      if(attempt<LS.cfg.retries) await new Promise(res=>setTimeout(res,400*(attempt+1)));
+      if(attempt<LS.cfg.retries) await new Promise(res=>setTimeout(res,300*(attempt+1)));
     }
     throw new Error('proxy-failed');
   }
