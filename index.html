@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thesis Scanner — Observational Arbitrage Research</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◈</span>
+      <div>
+        <h1>Thesis Scanner</h1>
+        <p class="tagline">Theme-first B2B &amp; B2C observational arbitrage</p>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="home" class="nav-btn active">Command Centre</button>
+      <button data-view="themes" class="nav-btn">Movement Map</button>
+      <button data-view="signals" class="nav-btn">Signals Ledger</button>
+      <button data-view="companies" class="nav-btn">Companies</button>
+      <button data-view="picks" class="nav-btn">Stock Expressions</button>
+      <button data-view="catalysts" class="nav-btn">Catalysts</button>
+      <button data-view="brief" class="nav-btn">AI Brief Builder</button>
+      <button data-view="workspace" class="nav-btn">Workspace</button>
+    </nav>
+  </header>
+
+  <main id="view-root" class="container"></main>
+
+  <footer class="footer">
+    <span class="privacy-flag">🔒 Private workspace: stored only in this browser</span>
+    <span class="muted">Thesis Scanner · public app shell · sample data</span>
+  </footer>
+</div>
+
+<script src="data/sample-data.js"></script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
