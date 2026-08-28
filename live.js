@@ -17,8 +17,9 @@
         "https://api.codetabs.com/v1/proxy/?quest=",
         "https://corsproxy.io/?url="
       ],
-      retries: 2,
-      newsKeywords: 6,        // top keywords per theme for news search
+      retries: 1,
+      newsKeywords: 3,        // top keywords per theme for news search
+      newsBatch: 9,           // parallel news fetches
       maxFilingsPerTicker: 6,
       lookbackDays: 45
     },
@@ -42,7 +43,7 @@
     const proxies=LS.cfg.proxies;
     for(let attempt=0; attempt<=LS.cfg.retries; attempt++){
       for(const p of proxies){
-        const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),9000);
+        const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
         try{ const r=await fetch(p+encodeURIComponent(target),{signal:ctrl.signal}); if(r.ok){ const t2=await r.text(); if(t2 && t2.length>20) return t2; } }
         catch(e){}
         finally{clearTimeout(t);}
@@ -117,12 +118,13 @@
   async function runScan(onProgress){
     const t0=Date.now(); const sigs=[];
     const addAll=a=>a.forEach(s=>sigs.push(s));
+    const commit=()=>{ LS.results={runAt:new Date().toISOString(),count:sigs.length,elapsedMs:Date.now()-t0,signals:[...sigs]}; };
     const note=(m)=>onProgress&&onProgress(m, sigs.length);
 
     note('Resolving SEC ticker map…');
     const map=await getTickerMap().catch(e=>{note('SEC map fetch failed');return{};});
 
-    // tickers in parallel (batches of 5 to be gentle)
+    // tickers in parallel (batches of 5 to be gentle) — reliable, fast
     note(`Scanning ${LS.tickers.length} tracked ticker(s) on SEC EDGAR…`);
     for(let i=0;i<LS.tickers.length;i+=5){
       const batch=LS.tickers.slice(i,i+5);
@@ -130,23 +132,27 @@
       res.forEach(addAll);
       onProgress&&onProgress(`Filings: ${batch.join(', ')}`, sigs.length);
     }
+    // commit SEC results immediately so they're visible in the ledger
+    commit();
+    note(`SEC done: ${sigs.length} filing signals — fetching theme news…`);
 
     // theme keyword news (parallel batches)
     const themes=(window.SEED?.themes||[]);
-    note(`Running news search across ${themes.length} theme(s)…`);
     const kws=themes.flatMap(themeKeywords);
-    for(let i=0;i<kws.length;i+=4){
-      const batch=kws.slice(i,i+4);
+    note(`Running news search across ${themes.length} theme(s)…`);
+    const B=LS.cfg.newsBatch;
+    for(let i=0;i<kws.length;i+=B){
+      const batch=kws.slice(i,i+B);
       const res=await Promise.all(batch.map(scanKeyword));
       res.forEach(addAll);
+      commit();
       onProgress&&onProgress(`News: ${batch.join(' | ')}`, sigs.length);
     }
 
-    // sort newest first
+    // sort newest first + final commit
     sigs.sort((a,b)=> new Date(b.date)-new Date(a.date));
-    const result={runAt:new Date().toISOString(), count:sigs.length, elapsedMs:Date.now()-t0, signals:sigs};
-    LS.results=result;
-    return result;
+    commit();
+    return {runAt:new Date().toISOString(),count:sigs.length,elapsedMs:Date.now()-t0,signals:sigs};
   }
 
   window.TS_SCAN={runScan, LS, themeKeywords, getTickerMap};
